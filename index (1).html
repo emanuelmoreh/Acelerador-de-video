@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Player Rápido</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, sans-serif;
+    }
+    body {
+      margin: 0;
+      background: #0f0f0f;
+      color: #fff;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+    }
+    .app {
+      width: 100%;
+      max-width: 900px;
+    }
+    video {
+      width: 100%;
+      background: #000;
+      border-radius: 12px;
+      max-height: 70vh;
+    }
+    .box {
+      background: #1c1c1c;
+      padding: 16px;
+      border-radius: 12px;
+      margin-top: 12px;
+    }
+    #area {
+      border: 2px dashed #444;
+      border-radius: 12px;
+      padding: 28px;
+      text-align: center;
+      cursor: pointer;
+      color: #aaa;
+    }
+    #area:hover, #area.sobre {
+      border-color: #7c3aed;
+      color: #fff;
+    }
+    .vel {
+      text-align: center;
+      font-size: 36px;
+      font-weight: bold;
+      margin: 10px 0 2px;
+    }
+    input[type=range] {
+      width: 100%;
+      accent-color: #7c3aed;
+    }
+    .btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 10px;
+    }
+    button {
+      background: #2a2a2a;
+      color: #fff;
+      border: 1px solid #444;
+      padding: 10px 14px;
+      border-radius: 99px;
+      cursor: pointer;
+      font-size: 15px;
+    }
+    button.ativo {
+      background: #7c3aed;
+      border-color: #7c3aed;
+    }
+    #info {
+      text-align: center;
+      color: #888;
+      font-size: 13px;
+      margin-top: 12px;
+      word-break: break-all;
+    }
+    label {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 12px;
+      font-size: 14px;
+      color: #ccc;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <video id="video" controls playsinline></video>
+    <div class="box">
+      <div id="area">📁 Clique aqui ou arraste o vídeo pra cá</div>
+      <input type="file" id="arquivo" accept="video/*" hidden>
+      <div class="vel" id="mostrador">1.00x</div>
+      <input type="range" id="slider" min="0.25" max="8" step="0.25" value="1">
+      <div class="btns" id="atalhos">
+        <button data-v="0.5">0.5x</button>
+        <button data-v="1" class="ativo">1x</button>
+        <button data-v="1.5">1.5x</button>
+        <button data-v="2">2x</button>
+        <button data-v="2.5">2.5x</button>
+        <button data-v="3">3x</button>
+        <button data-v="4">4x</button>
+        <button data-v="6">6x</button>
+        <button data-v="8">8x</button>
+      </div>
+      <div class="btns">
+        <button onclick="pular(-30)">⏪ 30s</button>
+        <button onclick="pular(-10)">◀ 10s</button>
+        <button onclick="pular(10)">10s ▶</button>
+        <button onclick="pular(30)">30s ⏩</button>
+        <button onclick="pip()">🪟 Miniplayer</button>
+        <button onclick="video.requestFullscreen()">⛶ Tela cheia</button>
+      </div>
+      <label><input type="checkbox" id="tom" checked> Manter o tom da voz</label>
+      <div id="info">Nenhum vídeo aberto</div>
+    </div>
+  </div>
+  <script>
+    const video = document.getElementById('video');
+    const slider = document.getElementById('slider');
+    const mostrador = document.getElementById('mostrador');
+    const info = document.getElementById('info');
+    const area = document.getElementById('area');
+    const arquivo = document.getElementById('arquivo');
+    let chave = null; // identifica o vídeo pra lembrar a posição
+
+    area.onclick = () => arquivo.click();
+    arquivo.onchange = () => abrir(arquivo.files[0]);
+
+    ['dragover', 'dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => {
+      e.preventDefault();
+      area.classList.toggle('sobre', ev === 'dragover');
+      if (ev === 'drop') abrir(e.dataTransfer.files[0]);
+    }));
+
+    function abrir(f) {
+      if (!f) return;
+      chave = 'pos:' + f.name + ':' + f.size;
+      video.src = URL.createObjectURL(f);
+      info.textContent = f.name;
+      video.onloadedmetadata = () => {
+        const salvo = parseFloat(localStorage.getItem(chave) || 0);
+        if (salvo > 10 && salvo < video.duration - 10) {
+          video.currentTime = salvo;
+          info.textContent += ' • continuando de ' + formatar(salvo);
+        }
+        aplicar();
+      };
+    }
+
+    // salva a posição a cada 5 segundos
+    setInterval(() => {
+      if (chave && !video.paused) localStorage.setItem(chave, video.currentTime);
+    }, 5000);
+
+    function formatar(s) {
+      const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), seg = Math.floor(s % 60);
+      return (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(seg).padStart(2, '0');
+    }
+
+    function aplicar() {
+      const v = parseFloat(slider.value);
+      video.playbackRate = v;
+      video.preservesPitch = document.getElementById('tom').checked;
+      mostrador.textContent = v.toFixed(2).replace(/0$/, '') + 'x';
+      document.querySelectorAll('#atalhos button').forEach(b => b.classList.toggle('ativo', parseFloat(b.dataset.v) === v));
+      // mostra quanto tempo falta nessa velocidade
+      if (video.duration) {
+        const resta = (video.duration - video.currentTime) / v;
+        info.dataset.resta = ' • faltam ' + formatar(resta) + ' nessa velocidade';
+      }
+    }
+
+    slider.oninput = aplicar;
+    document.getElementById('tom').onchange = aplicar;
+    document.querySelectorAll('#atalhos button').forEach(b => b.onclick = () => {
+      slider.value = b.dataset.v;
+      aplicar();
+    });
+
+    function pular(s) {
+      video.currentTime += s;
+    }
+
+    async function pip() {
+      if (document.pictureInPictureElement) document.exitPictureInPicture();
+      else if (video.src) video.requestPictureInPicture();
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        video.paused ? video.play() : video.pause();
+      }
+      if (e.key === 'ArrowRight') pular(10);
+      if (e.key === 'ArrowLeft') pular(-10);
+      if (e.key === 'ArrowUp') {
+        slider.value = Math.min(8, +slider.value + 0.25);
+        aplicar();
+      }
+      if (e.key === 'ArrowDown') {
+        slider.value = Math.max(0.25, +slider.value - 0.25);
+        aplicar();
+      }
+    });
+  </script>
+</body>
+</html>
